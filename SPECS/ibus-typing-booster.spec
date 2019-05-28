@@ -47,6 +47,7 @@ BuildRequires:  hunspell-fr
 BuildRequires:  hunspell-it
 BuildRequires:  hunspell-ko
 BuildRequires:  glib2
+BuildRequires:  ibus
 BuildArch:  noarch
 
 %description
@@ -163,6 +164,9 @@ make check || cat ./tests/test-suite.log
 
 
 %changelog
+* Tue May 28 2019 Johnny Hughes <johnny@centos.org>
+- added BuildRequires:  ibus (bug 1714708)
+
 * Tue Oct 09 2018 Mike FABIAN <mfabian@redhat.com> - 2.1.0-3
 - Make “make check“ test cases work again when building the rpm
   (To avoid that rpmdiff in the errata tool reports a problem)
