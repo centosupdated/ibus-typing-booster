@@ -1,11 +1,13 @@
 Name:       ibus-typing-booster
 Version:    2.1.0
-Release:    3%{?dist}
+Release:    5%{?dist}
 Summary:    A completion input method
 License:    GPLv3+
 Group:      System Environment/Libraries
 URL:        https://mike-fabian.github.io/ibus-typing-booster/
 Source0:    https://github.com/mike-fabian/ibus-typing-booster/releases/download/%{version}/ibus-typing-booster-%{version}.tar.gz
+Patch0:     gating.patch
+Patch1:     Prevent-also-BackSpace-from-reopening-a-preedit-when.patch
 Requires:   ibus >= 1.5.3
 Requires:   m17n-lib
 Requires:   python(abi) >= 3.3
@@ -39,6 +41,9 @@ BuildRequires:  m17n-lib
 BuildRequires:  m17n-db-extras
 BuildRequires:  python3-enchant
 BuildRequires:  libappstream-glib
+BuildRequires:  desktop-file-utils
+BuildRequires:  python3-gobject
+BuildRequires:  python3-gobject-base
 BuildRequires:  hunspell-cs
 BuildRequires:  hunspell-de
 BuildRequires:  hunspell-en
@@ -47,12 +52,23 @@ BuildRequires:  hunspell-fr
 BuildRequires:  hunspell-it
 BuildRequires:  hunspell-ko
 BuildRequires:  glib2
+BuildRequires:  gtk3
+BuildRequires:  dconf
+BuildRequires:  dbus-x11
 BuildRequires:  ibus
 BuildArch:  noarch
 
 %description
 Ibus-typing-booster is a context sensitive completion
 input method to speedup typing.
+
+%package tests
+Summary:        Tests for the %{name} package
+Requires:       %{name} = %{version}-%{release}
+
+%description tests
+The %{name}-tests package contains tests that can be used to verify
+the functionality of the installed %{name} package.
 
 %package -n emoji-picker
 Summary: An emoji selection tool
@@ -64,7 +80,8 @@ Unicode symbols.
 
 %prep
 %setup -q
-
+%patch0 -p1 -b .gating
+%patch1 -p1 -b .backspace
 
 %build
 export PYTHON=%{__python3}
@@ -91,6 +108,18 @@ make install DESTDIR=${RPM_BUILD_ROOT} NO_INDEX=true  INSTALL="install -p"   pkg
     gzip -n --force --best $RPM_BUILD_ROOT/%{_datadir}/%{name}/data/annotations/*.xml
     gzip -n --force --best $RPM_BUILD_ROOT/%{_datadir}/%{name}/data/annotationsDerived/*.xml
 %endif
+
+mkdir -p $RPM_BUILD_ROOT/%{_libexecdir}/installed-tests/%{name}
+mkdir -p $RPM_BUILD_ROOT/%{_datadir}/installed-tests/%{name}
+make -C tests run_tests
+cp tests/run_tests $RPM_BUILD_ROOT/%{_libexecdir}/installed-tests/%{name}
+cp tests/test_itb.py $RPM_BUILD_ROOT/%{_libexecdir}/installed-tests/%{name}
+cat <<EOF > $RPM_BUILD_ROOT/%{_datadir}/installed-tests/%{name}/test_itb.test
+[Test]
+Type=session
+Exec=/usr/libexec/installed-tests/ibus-typing-booster/run_tests test_itb.py
+Output=TAP
+EOF
 
 %find_lang %{name}
 
@@ -158,14 +187,26 @@ make check || cat ./tests/test-suite.log
 %{_datadir}/applications/ibus-setup-typing-booster.desktop
 %{_datadir}/glib-2.0/schemas/org.freedesktop.ibus.engine.typing-booster.gschema.xml
 
+%files tests
+%dir %{_libexecdir}/installed-tests
+%{_libexecdir}/installed-tests/%{name}
+%dir %{_datadir}/installed-tests
+%{_datadir}/installed-tests/%{name}
+
 %files -n emoji-picker
 %{_bindir}/emoji-picker
 %{_datadir}/applications/emoji-picker.desktop
 
 
 %changelog
-* Tue May 28 2019 Johnny Hughes <johnny@centos.org>
-- added BuildRequires:  ibus (bug 1714708)
+* Thu Feb 04 2021 Mike FABIAN <mfabian@redhat.com> - 2.1.0-5
+- Prevent also BackSpace from reopening a preedit when the
+  option “Arrow keys can reopen a preedit” is off
+- Resolves: rhbz#1925030
+
+* Tue Jun 09 2020 Mike FABIAN <mfabian@redhat.com> - 2.1.0-4
+- Add gating tests
+- Resolves: rhbz#1682164
 
 * Tue Oct 09 2018 Mike FABIAN <mfabian@redhat.com> - 2.1.0-3
 - Make “make check“ test cases work again when building the rpm
